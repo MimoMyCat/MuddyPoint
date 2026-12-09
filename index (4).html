@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MuddyPoint — Live Lecture Confusion Map</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Protect QR container from browser dark-mode extensions inverting black/white */
+    .qr-shield {
+      background-color: #ffffff !important;
+      color: #000000 !important;
+      color-scheme: light only !important;
+    }
+    .qr-shield svg {
+      background-color: #ffffff !important;
+      shape-rendering: crispEdges;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+
+  <!-- ==================== PROFESSOR DASHBOARD VIEW ==================== -->
+  <div id="dashboardView" class="hidden max-w-5xl mx-auto p-6 md:p-10 space-y-8">
+    <!-- Top bar -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-amber-400">MuddyPoint</h1>
+          <span class="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            Session Open
+          </span>
+        </div>
+        <p class="text-slate-400 mt-1">CS101 · Lecture 6: Recurrences &amp; The Master Theorem (18 slides)</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <a id="switchToStudentBtn" href="#student" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition">
+          Open Student Form →
+        </a>
+      </div>
+    </div>
+
+    <!-- QR + Live Counter Card -->
+    <header class="flex flex-col md:flex-row items-center justify-between gap-8 bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl">
+      <div class="space-y-5 text-center md:text-left flex-1">
+        <div>
+          <p class="text-slate-300 text-lg font-medium">Scan with any phone camera to open the student form.</p>
+          <p class="text-slate-400 text-sm mt-1">Anonymous · No app · No login required.</p>
+        </div>
+
+        <div class="flex items-baseline justify-center md:justify-start gap-4 pt-1">
+          <div id="replyCount" class="text-6xl font-black text-white tabular-nums transition-transform duration-200">140</div>
+          <div class="text-sm uppercase tracking-wider text-slate-400">
+            Replies Received
+            <div id="liveBadge" class="text-xs text-amber-400 normal-case mt-0.5">● Connecting live sync...</div>
+          </div>
+        </div>
+
+        <div id="toastMsg" class="hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+          <span>+1 live reply received from phone!</span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+          <button
+            id="analyzeBtn"
+            class="px-8 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-bold text-lg transition shadow-lg shadow-amber-400/10"
+          >
+            Close &amp; Analyse
+          </button>
+          <button
+            id="newSessionBtn"
+            class="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition"
+            title="Start a fresh session with a new QR code and 140 seeded replies"
+          >
+            New Session
+          </button>
+        </div>
+      </div>
+
+      <!-- High-Contrast Vector QR Card -->
+      <div class="qr-shield flex flex-col items-center p-6 rounded-2xl shadow-2xl border-4 border-white shrink-0">
+        <div
+          id="qrcode"
+          title="Click to enlarge QR code"
+          class="w-[290px] h-[290px] cursor-zoom-in select-none"
+        ></div>
+        <p id="qrUrl" class="mt-3 text-slate-900 font-mono text-[11px] font-bold max-w-[290px] break-all text-center"></p>
+        <div class="mt-2.5 flex items-center gap-2">
+          <button
+            id="enlargeQrBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+          >
+            Enlarge QR ⤢
+          </button>
+          <button
+            id="copyLinkBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-semibold transition"
+          >
+            Copy Link
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Full-Screen Enlarged QR Modal for Judges -->
+    <div id="qrModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="qr-shield rounded-3xl p-8 max-w-md w-full flex flex-col items-center shadow-2xl">
+        <p class="text-slate-900 font-extrabold text-lg mb-1">Scan to Join MuddyPoint</p>
+        <p class="text-slate-600 text-xs mb-4">Point any phone camera at the code below</p>
+        <div id="qrcodeLarge" class="w-[360px] h-[360px] max-w-full aspect-square"></div>
+        <p id="qrUrlLarge" class="mt-4 text-slate-900 font-mono text-xs font-bold break-all text-center"></p>
+        <button
+          id="closeQrModalBtn"
+          type="button"
+          class="mt-5 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+
+    <!-- Analysis Results -->
+    <section id="resultsSection" class="hidden space-y-8">
+      <!-- Slide Heat Bar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-200">Slide Confusion Heat Map</h2>
+          <span class="text-xs text-slate-400">Click a highlighted slide to jump to its cluster</span>
+        </div>
+        <div id="heatBar" class="grid grid-cols-6 sm:grid-cols-9 md:grid-cols-18 gap-1.5"></div>
+      </div>
+
+      <!-- Ranked Cluster Cards -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-2xl font-bold text-slate-100">Ranked Confusion Clusters</h2>
+          <span id="clusterSummary" class="text-sm text-slate-400"></span>
+        </div>
+        <div id="clustersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+      </div>
+
+      <!-- Raw Replies (Safeguard) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-200">Raw Student Replies</h2>
+            <p class="text-xs text-slate-400">Professors always see the raw replies (profanity automatically masked).</p>
+          </div>
+          <span id="rawCountBadge" class="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300"></span>
+        </div>
+        <div id="rawRepliesList" class="max-h-64 overflow-y-auto space-y-2 pr-2"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== STUDENT FORM VIEW ==================== -->
+  <div id="studentView" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md space-y-3">
+      <!-- Top Back Bar -->
+      <div class="flex items-center justify-between">
+        <button
+          id="backToDashBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold border border-slate-800 transition"
+        >
+          ← Back to Dashboard
+        </button>
+        <span class="text-xs text-emerald-400 font-medium">● Live Session</span>
+      </div>
+
+      <main class="w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+        <h1 class="text-2xl font-bold tracking-tight text-amber-400 mb-1">MuddyPoint</h1>
+        <p class="text-slate-400 text-sm mb-6">Anonymous lecture feedback · No login required</p>
+
+        <form id="replyForm" class="space-y-4">
+          <div>
+            <label for="replyText" class="block text-base font-medium text-slate-100 mb-2">
+              What was the muddiest point today?
+            </label>
+            <textarea
+              id="replyText"
+              rows="4"
+              maxlength="300"
+              required
+              placeholder="e.g. Didn't understand case 2 of the Master theorem..."
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 p-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
+            ></textarea>
+            <div class="text-right text-xs text-slate-400 mt-1">
+              <span id="charCount">0</span> / 300
+            </div>
+          </div>
+
+          <div>
+            <label for="slideHint" class="block text-sm font-medium text-slate-300 mb-1">
+              Slide number <span class="text-slate-500 font-normal">(optional, 1–18)</span>
+            </label>
+            <input
+              id="slideHint"
+              type="number"
+              min="1"
+              max="18"
+              placeholder="e.g. 14"
+              class="w-full rounded-xl bg-slate-800 border border-slate-700 p-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+
+          <p id="errorMsg" class="hidden text-sm text-rose-400 bg-rose-950/50 border border-rose-800 rounded-lg p-3"></p>
+
+          <button
+            id="submitBtn"
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-semibold transition"
+          >
+            Submit Anonymously
+          </button>
+        </form>
+
+        <div id="doneMessage" class="hidden text-center py-6 space-y-3">
+          <div class="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mx-auto">✓</div>
+          <p class="text-lg font-medium text-emerald-400">Thanks! Your reply is anonymous.</p>
+          <p class="text-sm text-slate-400">Your reply has been added to the live count.</p>
+          <div class="pt-3 flex flex-col gap-2">
+            <button
+              id="doneBackToDashBtn"
+              type="button"
+              class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-semibold border border-slate-700 transition"
+            >
+              ← Back to Dashboard
+            </button>
+            <button
+              id="resetStudentToken"
+              type="button"
+              class="text-xs text-slate-500 hover:text-slate-300 underline pt-1"
+            >
+              Submit another test reply
+            </button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // ==================== SELF-CONTAINED CRISP SVG QR GENERATOR ====================
+    // Zero external CDN dependencies; renders razor-sharp vector squares at any DPI.
+    const QRGen = (() => {
+      const EXP = new Uint8Array(512);
+      const LOG = new Uint8Array(256);
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        EXP[i] = x;
+        LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+      function gfMul(a, b) {
+        return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+      }
+
+      function rsGeneratorPoly(degree) {
+        let poly = [1];
+        for (let i = 0; i < degree; i++) {
+          const next = new Array(poly.length + 1).fill(0);
+          for (let j = 0; j < poly.length; j++) {
+            next[j] ^= poly[j];
+            next[j + 1] ^= gfMul(poly[j], EXP[i]);
+          }
+          poly = next;
+        }
+        return poly;
+      }
+
+      function rsEncode(data, ecLen) {
+        const gen = rsGeneratorPoly(ecLen);
+        const res = new Uint8Array(data.length + ecLen);
+        res.set(data);
+        for (let i = 0; i < data.length; i++) {
+          const coef = res[i];
+          if (coef !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              res[i + j] ^= gfMul(gen[j], coef);
+            }
+          }
+        }
+        return res.slice(data.length);
+      }
+
+      // ISO 18004 Version specs for EC Level M (Versions 1..8)
+      const VERSIONS_M = [
+        null,
+        [1, 21, 16, 10, 1, 16, 0, 0, []],
+        [2, 25, 28, 16, 1, 28, 0, 0, [6, 18]],
+        [3, 29, 44, 26, 1, 44, 0, 0, [6, 22]],
+        [4, 33, 64, 18, 2, 32, 0, 0, [6, 26]],
+        [5, 37, 86, 24, 2, 43, 0, 0, [6, 30]],
+        [6, 41, 108, 16, 4, 27, 0, 0, [6, 34]],
+        [7, 45, 124, 18, 4, 31, 0, 0, [6, 22, 38]],
+        [8, 49, 154, 22, 2, 38, 2, 39, [6, 24, 42]]
+      ];
+
+      function encodeBytes(text) {
+        const bytes = new TextEncoder().encode(text);
+        let spec = null;
+        for (let v = 1; v < VERSIONS_M.length; v++) {
+          if (bytes.length + 2 <= VERSIONS_M[v][2]) {
+            spec = VERSIONS_M[v];
+            break;
+          }
+        }
+        if (!spec) throw new Error("URL too long for QR");
+
+        const [ver, size, totalData, ecPerBlock, b1, d1, b2, d2, align] = spec;
+        const bits = [];
+        const pushBits = (val, len) => {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+        };
+
+        pushBits(0b0100, 4);
+        pushBits(bytes.length, 8);
+        for (const b of bytes) pushBits(b, 8);
+
+        const maxBits = totalData * 8;
+        pushBits(0, Math.min(4, maxBits - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataBytes = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let byte = 0;
+          for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+          dataBytes.push(byte);
+        }
+        const pads = [0xec, 0x11];
+        let pIdx = 0;
+        while (dataBytes.length < totalData) {
+          dataBytes.push(pads[pIdx % 2]);
+          pIdx++;
+        }
+
+        const dataBlocks = [];
+        const ecBlocks = [];
+        let offset = 0;
+        for (let i = 0; i < b1; i++) {
+          const blk = new Uint8Array(dataBytes.slice(offset, offset + d1));
+          offset += d1;
+          dataBlocks.push(blk);
+          ecBlocks.push(rsEncode(blk, ecPerBlock));
+        }
+        for (let i = 0; i < b2; i++) {
+          const blk = new Uint8Array(dataBytes.slice(offset, offset + d2));
+          offset += d2;
+          dataBlocks.push(blk);
+          ecBlocks.push(rsEncode(blk, ecPerBlock));
+        }
+
+        const finalStream = [];
+        const maxDataLen = Math.max(d1, d2);
+        for (let i = 0; i < maxDataLen; i++) {
+          for (const blk of dataBlocks) if (i < blk.length) finalStream.push(blk[i]);
+        }
+        for (let i = 0; i < ecPerBlock; i++) {
+          for (const blk of ecBlocks) if (i < blk.length) finalStream.push(blk[i]);
+        }
+
+        const streamBits = [];
+        for (const b of finalStream) {
+          for (let i = 7; i >= 0; i--) streamBits.push((b >>> i) & 1);
+        }
+        return { ver, size, align, streamBits };
+      }
+
+      function buildMatrix({ ver, size, align, streamBits }) {
+        const grid = Array.from({ length: size }, () => new Uint8Array(size));
+        const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+        function setFunc(r, c, dark) {
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            grid[r][c] = dark ? 1 : 0;
+            isFunc[r][c] = 1;
+          }
+        }
+
+        function drawFinder(top, left) {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const inOuter = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+              const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+              const inCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+              setFunc(top + r, left + c, inOuter && (onBorder || inCenter));
+            }
+          }
+        }
+
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        for (let i = 8; i < size - 8; i++) {
+          setFunc(6, i, i % 2 === 0);
+          setFunc(i, 6, i % 2 === 0);
+        }
+
+        for (const rCenter of align) {
+          for (const cCenter of align) {
+            if ((rCenter === 6 && cCenter === 6) ||
+                (rCenter === 6 && cCenter === size - 7) ||
+                (rCenter === size - 7 && cCenter === 6)) continue;
+            for (let r = -2; r <= 2; r++) {
+              for (let c = -2; c <= 2; c++) {
+                setFunc(rCenter + r, cCenter + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
+              }
+            }
+          }
+        }
+
+        for (let i = 0; i < 9; i++) {
+          if (i !== 6) {
+            setFunc(8, i, 0);
+            setFunc(i, 8, 0);
+          }
+        }
+        for (let i = 0; i < 8; i++) {
+          setFunc(8, size - 1 - i, 0);
+          setFunc(size - 1 - i, 8, 0);
+        }
+        setFunc(size - 8, 8, 1);
+
+        if (ver >= 7) {
+          const VER_BITS = { 7: 0x07c94, 8: 0x085bc };
+          const vBits = VER_BITS[ver];
+          for (let i = 0; i < 18; i++) {
+            const bit = (vBits >>> i) & 1;
+            const a = Math.floor(i / 3);
+            const b = size - 11 + (i % 3);
+            setFunc(a, b, bit);
+            setFunc(b, a, bit);
+          }
+        }
+
+        let bitIdx = 0;
+        let upward = true;
+        for (let right = size - 1; right >= 1; right -= 2) {
+          if (right === 6) right = 5;
+          for (let vert = 0; vert < size; vert++) {
+            const r = upward ? (size - 1 - vert) : vert;
+            for (let j = 0; j < 2; j++) {
+              const c = right - j;
+              if (!isFunc[r][c]) {
+                grid[r][c] = bitIdx < streamBits.length ? streamBits[bitIdx++] : 0;
+              }
+            }
+          }
+          upward = !upward;
+        }
+
+        const FORMAT_M = [
+          0b101010000010010,
+          0b101000100100101,
+          0b101111001111100,
+          0b101101101001011,
+          0b100010111111001,
+          0b100000011001110,
+          0b100111110010111,
+          0b100101010100000
+        ];
+        const maskFn = [
+          (r, c) => (r + c) % 2 === 0,
+          (r, c) => r % 2 === 0,
+          (r, c) => c % 3 === 0,
+          (r, c) => (r + c) % 3 === 0,
+          (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+          (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+          (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+          (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+        ];
+
+        function applyFormat(mat, maskId) {
+          const fmt = FORMAT_M[maskId];
+          for (let i = 0; i < 6; i++) mat[8][i] = (fmt >>> (14 - i)) & 1;
+          mat[8][7] = (fmt >>> 8) & 1;
+          mat[8][8] = (fmt >>> 7) & 1;
+          mat[7][8] = (fmt >>> 6) & 1;
+          for (let i = 0; i < 6; i++) mat[5 - i][8] = (fmt >>> (5 - i)) & 1;
+
+          for (let i = 0; i < 8; i++) mat[size - 1 - i][8] = (fmt >>> (14 - i)) & 1;
+          for (let i = 0; i < 7; i++) mat[8][size - 7 + i] = (fmt >>> (6 - i)) & 1;
+        }
+
+        function penalty(mat) {
+          let score = 0;
+          for (let r = 0; r < size; r++) {
+            let run = 1;
+            for (let c = 1; c < size; c++) {
+              if (mat[r][c] === mat[r][c - 1]) {
+                run++;
+                if (run === 5) score += 3;
+                else if (run > 5) score += 1;
+              } else run = 1;
+            }
+          }
+          for (let c = 0; c < size; c++) {
+            let run = 1;
+            for (let r = 1; r < size; r++) {
+              if (mat[r][c] === mat[r - 1][c]) {
+                run++;
+                if (run === 5) score += 3;
+                else if (run > 5) score += 1;
+              } else run = 1;
+            }
+          }
+          for (let r = 0; r < size - 1; r++) {
+            for (let c = 0; c < size - 1; c++) {
+              const v = mat[r][c];
+              if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) score += 3;
+            }
+          }
+          return score;
+        }
+
+        let bestMat = null;
+        let bestScore = Infinity;
+        for (let m = 0; m < 8; m++) {
+          const candidate = grid.map((row) => new Uint8Array(row));
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (!isFunc[r][c] && maskFn[m](r, c)) candidate[r][c] ^= 1;
+            }
+          }
+          applyFormat(candidate, m);
+          const s = penalty(candidate);
+          if (s < bestScore) {
+            bestScore = s;
+            bestMat = candidate;
+          }
+        }
+        return { size, matrix: bestMat };
+      }
+
+      function toSvgString(text, quietZone = 5) {
+        const encoded = encodeBytes(text);
+        const { size, matrix } = buildMatrix(encoded);
+        const total = size + quietZone * 2;
+        let rects = "";
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (matrix[r][c]) {
+              rects += `<rect x="${c + quietZone}" y="${r + quietZone}" width="1" height="1" fill="#000000"/>`;
+            }
+          }
+        }
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" style="width:100%;height:100%;display:block;background:#ffffff"><rect width="${total}" height="${total}" fill="#ffffff"/>${rects}</svg>`;
+      }
+
+      return { toSvgString };
+    })();
+
+    // Public GitHub Pages fallback so QR codes ALWAYS work on phones even if opened locally
+    const PUBLIC_BASE_URL = "https://mimomycat.github.io/MuddyPoint/";
+
+    // Crash-proof storage helper (mobile camera in-app webviews often block localStorage)
+    const memStore = {};
+    function safeGet(key) {
+      try { return window.localStorage.getItem(key); } catch { return memStore[key] ?? null; }
+    }
+    function safeSet(key, val) {
+      memStore[key] = val;
+      try { window.localStorage.setItem(key, val); } catch {}
+    }
+    function safeRemove(key) {
+      delete memStore[key];
+      try { window.localStorage.removeItem(key); } catch {}
+    }
+
+    // ==================== SEED DATA (140 realistic replies) ====================
+    const BASE_CLUSTERS = [
+      {
+        id: "master-case-2",
+        label: "Master Theorem — Case 2 (log factor)",
+        slideNo: 14,
+        slide: "Slide 14",
+        baseCount: 57,
+        keywords: ["case 2", "master", "log", "theta", "equal", "thm", "theorem"],
+        quote: "Why do we multiply by log n in Case 2 when f(n) equals n^(log_b a)?",
+        explainer: "In Case 2, the work done at each level of the recursion tree is roughly the same: Θ(n^(log_b a)). Because there are log_b(n) levels in total, summing equal work across all levels multiplies the per-level cost by log n.",
+        samples: [
+          "didn't get case 2 of master theorem",
+          "why does an extra log n show up in master thm 2nd case??",
+          "lost at slide 14 when comparing f(n) with n^(log_b a)",
+          "case 2 vs case 3 boundary condition is super confusing"
+        ]
+      },
+      {
+        id: "recursion-trees",
+        label: "Summing Levels in Recursion Trees",
+        slideNo: 8,
+        slide: "Slide 8",
+        baseCount: 34,
+        keywords: ["tree", "recursion", "level", "sum", "geometric", "height", "branch"],
+        quote: "How do we know when the geometric series is dominated by the root vs the leaves?",
+        explainer: "Compare the cost ratio r between consecutive levels. If r < 1 (shrinking), the root dominates. If r > 1 (growing), the leaves dominate. If r = 1, every level contributes equally.",
+        samples: [
+          "how did we sum the geometric series on slide 8?",
+          "recursion tree height for uneven splits like T(n/3) + T(2n/3)",
+          "got lost calculating total work per level in the tree"
+        ]
+      },
+      {
+        id: "regularity-cond",
+        label: "Case 3 Regularity Condition",
+        slideNo: 16,
+        slide: "Slide 16",
+        baseCount: 25,
+        keywords: ["case 3", "regularity", "c < 1", "af(n/b)", "polynomial", "epsilon"],
+        quote: "When does the regularity condition af(n/b) <= c*f(n) actually fail?",
+        explainer: "The regularity condition ensures the root's work truly dominates the subproblems. It almost always holds for standard polynomials, and mainly fails for weird oscillating functions like n * (2 - cos n).",
+        samples: [
+          "what is the point of checking af(n/b) <= cf(n) in case 3?",
+          "didn't understand the polynomial gap epsilon in slide 16",
+          "regularity condition went way too fast"
+        ]
+      },
+      {
+        id: "substitution-method",
+        label: "Guessing Bounds in Substitution Method",
+        slideNo: 5,
+        slide: "Slide 5",
+        baseCount: 15,
+        keywords: ["substitution", "induction", "guess", "bound", "subtract", "lower order"],
+        quote: "Why did subtracting a lower-order term (-d) make the induction proof suddenly work?",
+        explainer: "In induction, a looser hypothesis gives you a weaker bound to plug back in. Subtracting a lower-order term strengthens the inductive hypothesis, giving just enough slack to cancel out leftover constants.",
+        samples: [
+          "how are we supposed to guess the right bound for substitution?",
+          "subtracting a constant in the induction step felt like magic"
+        ]
+      },
+      {
+        id: "other",
+        label: "Other / General Pacing",
+        slideNo: null,
+        slide: "Slide unclear",
+        baseCount: 9,
+        keywords: [],
+        quote: "Could we see one full worked example where the Master Theorem does not apply?",
+        explainer: "The Master Theorem cannot be used when the gap between f(n) and n^(log_b a) is not polynomial (for example, T(n) = 2T(n/2) + n/log n). In those cases, fall back to a recursion tree.",
+        samples: [
+          "can we do an example where master theorem fails?",
+          "last 10 minutes were a bit fast"
+        ]
+      }
+    ];
+
+    const PROFANITY = ["damn", "hell", "crap", "shit", "fuck", "ass", "bitch"];
+    function maskProfanity(text) {
+      let masked = text;
+      PROFANITY.forEach((word) => {
+        const re = new RegExp("\\b" + word + "\\b", "gi");
+        masked = masked.replace(re, (m) => m[0] + "*".repeat(m.length - 1));
+      });
+      return masked;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function randomRoomId() {
+      const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+      let out = "mp-";
+      for (let i = 0; i < 5; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    // ==================== ROUTING (supports #student/<room> AND ?view=student&room=<room>) ====================
+    function parseRoute() {
+      const hash = window.location.hash || "";
+      if (hash.startsWith("#student")) {
+        const parts = hash.slice(1).split("/");
+        return { isStudent: true, roomId: parts[1] || safeGet("mp_room_id") };
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("view") === "student") {
+        return { isStudent: true, roomId: params.get("room") || safeGet("mp_room_id") };
+      }
+      return { isStudent: false, roomId: null };
+    }
+
+    const dashboardView = document.getElementById("dashboardView");
+    const studentView = document.getElementById("studentView");
+    let dashboardInitialized = false;
+
+    function renderRoute() {
+      const route = parseRoute();
+      if (route.isStudent) {
+        dashboardView.classList.add("hidden");
+        studentView.classList.remove("hidden");
+        initStudent(route.roomId);
+      } else {
+        studentView.classList.add("hidden");
+        dashboardView.classList.remove("hidden");
+        if (!dashboardInitialized) {
+          dashboardInitialized = true;
+          initDashboard();
+        }
+      }
+    }
+
+    window.addEventListener("hashchange", renderRoute);
+    renderRoute();
+
+    // ==================== STUDENT VIEW LOGIC ====================
+    function initStudent(roomId) {
+      const form = document.getElementById("replyForm");
+      const textarea = document.getElementById("replyText");
+      const slideHint = document.getElementById("slideHint");
+      const charCount = document.getElementById("charCount");
+      const submitBtn = document.getElementById("submitBtn");
+      const errorMsg = document.getElementById("errorMsg");
+      const doneMessage = document.getElementById("doneMessage");
+
+      function goBackToDashboard() {
+        if (roomId) safeSet("mp_room_id", roomId);
+        history.replaceState(null, "", window.location.pathname + window.location.search.replace(/[?&](view|room)=[^&]*/g, ""));
+        window.location.hash = "";
+        renderRoute();
+      }
+
+      document.getElementById("backToDashBtn").onclick = goBackToDashboard;
+      document.getElementById("doneBackToDashBtn").onclick = goBackToDashboard;
+
+      document.getElementById("resetStudentToken").onclick = () => {
+        if (roomId) safeRemove("mp_done_" + roomId);
+        safeRemove("mp_token");
+        textarea.value = "";
+        slideHint.value = "";
+        charCount.textContent = "0";
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Anonymously";
+        doneMessage.classList.add("hidden");
+        form.classList.remove("hidden");
+      };
+
+      if (!roomId) {
+        errorMsg.textContent = "Invalid session link. Please re-scan the QR code on the professor's screen.";
+        errorMsg.classList.remove("hidden");
+        submitBtn.disabled = true;
+        return;
+      }
+
+      const doneKey = "mp_done_" + roomId;
+      let token = safeGet("mp_token");
+      if (!token) {
+        token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        safeSet("mp_token", token);
+      }
+
+      if (safeGet(doneKey)) {
+        form.classList.add("hidden");
+        doneMessage.classList.remove("hidden");
+      } else {
+        form.classList.remove("hidden");
+        doneMessage.classList.add("hidden");
+      }
+
+      textarea.oninput = () => {
+        charCount.textContent = textarea.value.length;
+      };
+
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const text = textarea.value.trim();
+        if (!text) return;
+
+        if (safeGet(doneKey)) {
+          errorMsg.textContent = "You've already replied from this device.";
+          errorMsg.classList.remove("hidden");
+          return;
+        }
+
+        errorMsg.classList.add("hidden");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+
+        const payload = {
+          id: Math.random().toString(36).slice(2) + Date.now().toString(36),
+          token,
+          text,
+          slideHint: slideHint.value ? parseInt(slideHint.value, 10) : null,
+          ts: Date.now()
+        };
+
+        try {
+          const res = await fetch("https://ntfy.sh/" + encodeURIComponent(roomId), {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+
+          if (!res.ok) throw new Error("Server returned " + res.status);
+
+          safeSet(doneKey, "1");
+          form.classList.add("hidden");
+          doneMessage.classList.remove("hidden");
+        } catch (err) {
+          console.error(err);
+          errorMsg.textContent = "Could not send reply. Check your internet connection and try again.";
+          errorMsg.classList.remove("hidden");
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Submit Anonymously";
+        }
+      };
+    }
+
+    // ==================== DASHBOARD VIEW LOGIC ====================
+    function initDashboard() {
+      let roomId = safeGet("mp_room_id");
+      if (!roomId) {
+        roomId = randomRoomId();
+        safeSet("mp_room_id", roomId);
+      }
+
+      const qrContainer = document.getElementById("qrcode");
+      const qrContainerLarge = document.getElementById("qrcodeLarge");
+      const qrUrlEl = document.getElementById("qrUrl");
+      const qrUrlLargeEl = document.getElementById("qrUrlLarge");
+      const qrModal = document.getElementById("qrModal");
+      const switchToStudentBtn = document.getElementById("switchToStudentBtn");
+      const copyLinkBtn = document.getElementById("copyLinkBtn");
+      const replyCountEl = document.getElementById("replyCount");
+      const liveBadge = document.getElementById("liveBadge");
+      const toastMsg = document.getElementById("toastMsg");
+      const analyzeBtn = document.getElementById("analyzeBtn");
+      const newSessionBtn = document.getElementById("newSessionBtn");
+      const resultsSection = document.getElementById("resultsSection");
+      const clustersGrid = document.getElementById("clustersGrid");
+      const heatBar = document.getElementById("heatBar");
+      const rawRepliesList = document.getElementById("rawRepliesList");
+      const rawCountBadge = document.getElementById("rawCountBadge");
+      const clusterSummary = document.getElementById("clusterSummary");
+
+      let liveReplies = [];
+      const seenTokens = new Set();
+      let eventSource = null;
+      let pollTimer = null;
+      let toastTimer = null;
+
+      function getPublicBase() {
+        const host = window.location.hostname;
+        if (window.location.protocol === "file:" || host === "localhost" || host === "127.0.0.1" || !host) {
+          return PUBLIC_BASE_URL;
+        }
+        const path = window.location.pathname.endsWith("/")
+          ? window.location.pathname
+          : window.location.pathname.replace(/\/[^/]*$/, "/");
+        return window.location.origin + path;
+      }
+
+      function getStudentUrl() {
+        return getPublicBase() + "#student/" + roomId;
+      }
+
+      function renderQR() {
+        const url = getStudentUrl();
+        qrUrlEl.textContent = url;
+        qrUrlLargeEl.textContent = url;
+        switchToStudentBtn.href = "#student/" + roomId;
+        const svgMarkup = QRGen.toSvgString(url, 5);
+        qrContainer.innerHTML = svgMarkup;
+        qrContainerLarge.innerHTML = svgMarkup;
+      }
+
+      document.getElementById("enlargeQrBtn").addEventListener("click", () => qrModal.classList.remove("hidden"));
+      qrContainer.addEventListener("click", () => qrModal.classList.remove("hidden"));
+      document.getElementById("closeQrModalBtn").addEventListener("click", () => qrModal.classList.add("hidden"));
+      qrModal.addEventListener("click", (e) => {
+        if (e.target === qrModal) qrModal.classList.add("hidden");
+      });
+
+      copyLinkBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(getStudentUrl());
+          copyLinkBtn.textContent = "Copied ✓";
+          setTimeout(() => (copyLinkBtn.textContent = "Copy Link"), 2000);
+        } catch {
+          copyLinkBtn.textContent = "Select URL above";
+        }
+      });
+
+      function updateCount(pulse = false) {
+        const baseTotal = BASE_CLUSTERS.reduce((acc, c) => acc + c.baseCount, 0);
+        replyCountEl.textContent = baseTotal + liveReplies.length;
+        if (pulse) {
+          replyCountEl.classList.add("scale-110", "text-amber-400");
+          setTimeout(() => replyCountEl.classList.remove("scale-110", "text-amber-400"), 350);
+          toastMsg.classList.remove("hidden");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toastMsg.classList.add("hidden"), 3000);
+        }
+      }
+
+      function ingestEnvelope(rawLine) {
+        try {
+          const envelope = JSON.parse(rawLine);
+          if (envelope.event !== "message" || !envelope.message) return;
+          const payload = JSON.parse(envelope.message);
+          if (!payload.text || !payload.token) return;
+          if (seenTokens.has(payload.token)) return;
+          seenTokens.add(payload.token);
+
+          liveReplies.unshift({
+            text: maskProfanity(payload.text),
+            slideHint: payload.slideHint || null,
+            ts: payload.ts || Date.now()
+          });
+
+          updateCount(true);
+          if (!resultsSection.classList.contains("hidden")) {
+            runAnalysis(false);
+          }
+        } catch {}
+      }
+
+      async function pollMissedReplies() {
+        try {
+          const res = await fetch("https://ntfy.sh/" + encodeURIComponent(roomId) + "/json?poll=1&since=all");
+          if (!res.ok) return;
+          const text = await res.text();
+          text.split("\n").forEach((line) => {
+            if (line.trim()) ingestEnvelope(line);
+          });
+        } catch {}
+      }
+
+      function connectLiveStream() {
+        if (eventSource) eventSource.close();
+        if (pollTimer) clearInterval(pollTimer);
+        liveReplies = [];
+        seenTokens.clear();
+        updateCount(false);
+
+        liveBadge.textContent = "● Connecting live sync...";
+        liveBadge.className = "text-xs text-amber-400 normal-case mt-0.5";
+
+        const sseUrl = "https://ntfy.sh/" + encodeURIComponent(roomId) + "/sse?since=all";
+        eventSource = new EventSource(sseUrl);
+
+        eventSource.onopen = () => {
+          liveBadge.textContent = "● Live — ready for phone scans";
+          liveBadge.className = "text-xs text-emerald-400 normal-case mt-0.5";
+        };
+
+        eventSource.onmessage = (event) => ingestEnvelope(event.data);
+
+        eventSource.onerror = () => {
+          liveBadge.textContent = "● Live (polling backup active)";
+          liveBadge.className = "text-xs text-emerald-400 normal-case mt-0.5";
+        };
+
+        pollTimer = setInterval(pollMissedReplies, 3000);
+      }
+
+      newSessionBtn.addEventListener("click", () => {
+        roomId = randomRoomId();
+        safeSet("mp_room_id", roomId);
+        safeRemove("mp_approved");
+        resultsSection.classList.add("hidden");
+        analyzeBtn.textContent = "Close & Analyse";
+        renderQR();
+        connectLiveStream();
+      });
+
+      function getApprovedMap() {
+        try {
+          return JSON.parse(safeGet("mp_approved") || "{}");
+        } catch {
+          return {};
+        }
+      }
+
+      function classifyReply(reply) {
+        const lower = reply.text.toLowerCase();
+        if (reply.slideHint) {
+          const bySlide = BASE_CLUSTERS.find((c) => c.slideNo === reply.slideHint);
+          if (bySlide) return bySlide.id;
+        }
+        for (const c of BASE_CLUSTERS) {
+          if (c.keywords.some((kw) => lower.includes(kw))) return c.id;
+        }
+        return "other";
+      }
+
+      function runAnalysis(scrollToResults = true) {
+        const counts = {};
+        BASE_CLUSTERS.forEach((c) => (counts[c.id] = c.baseCount));
+        liveReplies.forEach((r) => {
+          const cid = classifyReply(r);
+          counts[cid] = (counts[cid] || 0) + 1;
+        });
+
+        const total = Object.values(counts).reduce((a, b) => a + b, 0);
+        const computed = BASE_CLUSTERS.map((c) => ({
+          ...c,
+          count: counts[c.id],
+          percent: Math.round((counts[c.id] / total) * 100)
+        })).sort((a, b) => b.count - a.count);
+
+        renderHeatBar(computed);
+        renderClusters(computed, total);
+        renderRawReplies(liveReplies, total);
+
+        resultsSection.classList.remove("hidden");
+        if (scrollToResults) {
+          resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      analyzeBtn.addEventListener("click", () => {
+        analyzeBtn.disabled = true;
+        analyzeBtn.textContent = "Analysing…";
+        setTimeout(() => {
+          runAnalysis(true);
+          analyzeBtn.disabled = false;
+          analyzeBtn.textContent = "Re-analyse";
+        }, 700);
+      });
+
+      function renderHeatBar(clusters) {
+        heatBar.innerHTML = "";
+        const slideMap = {};
+        clusters.forEach((c) => {
+          if (c.slideNo) slideMap[c.slideNo] = c;
+        });
+
+        for (let i = 1; i <= 18; i++) {
+          const match = slideMap[i];
+          const btn = document.createElement("button");
+          let bg = "bg-slate-800/70 text-slate-500 border-slate-800";
+          if (match) {
+            if (match.percent >= 30) bg = "bg-amber-400 text-slate-950 font-bold border-amber-300";
+            else if (match.percent >= 20) bg = "bg-amber-500/60 text-white font-semibold border-amber-400/50";
+            else bg = "bg-amber-500/25 text-amber-200 border-amber-500/30";
+          }
+          btn.className = `h-12 rounded-lg border text-xs flex flex-col items-center justify-center transition ${bg} ${match ? "cursor-pointer hover:scale-105" : "cursor-default"}`;
+          btn.innerHTML = `<span>${i}</span>${match ? `<span class="text-[10px]">${match.percent}%</span>` : ""}`;
+          if (match) {
+            btn.title = `${match.label} (${match.percent}%)`;
+            btn.addEventListener("click", () => {
+              const el = document.getElementById("cluster-" + match.id);
+              if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+          }
+          heatBar.appendChild(btn);
+        }
+      }
+
+      function renderClusters(clusters, total) {
+        clusterSummary.textContent = `${clusters.length} clusters from ${total} replies`;
+        clustersGrid.innerHTML = "";
+        const approvedMap = getApprovedMap();
+
+        clusters.forEach((item, index) => {
+          const isTop = index === 0;
+          const isApproved = !!approvedMap[item.id];
+          const card = document.createElement("div");
+          card.id = "cluster-" + item.id;
+          card.className = isTop
+            ? "rounded-2xl p-6 border-2 border-amber-400 bg-amber-500/10 shadow-lg flex flex-col justify-between gap-4"
+            : "rounded-2xl p-6 border border-slate-800 bg-slate-900 flex flex-col justify-between gap-4";
+
+          card.innerHTML = `
+            <div class="space-y-3">
+              <div class="flex items-baseline justify-between gap-4">
+                <span class="text-4xl font-black ${isTop ? "text-amber-400" : "text-white"}">
+                  ${item.percent}%
+                </span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${
+                  isTop ? "bg-amber-400/20 text-amber-300" : "bg-slate-800 text-slate-300"
+                }">
+                  ${item.slide}
+                </span>
+              </div>
+              <h3 class="text-xl font-bold text-slate-100">${item.label}</h3>
+              <p class="text-slate-300 italic text-sm">"${item.quote}"</p>
+
+              <div class="mt-3 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+                <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">
+                  AI-generated explainer · Review before sharing
+                </span>
+                <p class="text-xs text-slate-300 leading-relaxed">${item.explainer}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-slate-800/80">
+              <span class="text-sm text-slate-400 font-medium">${item.count} replies</span>
+              <button
+                data-approve="${item.id}"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  isApproved
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                    : "bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200"
+                }"
+              >
+                ${isApproved ? "Approved for Students ✓" : "Approve Explainer"}
+              </button>
+            </div>
+          `;
+          clustersGrid.appendChild(card);
+        });
+
+        clustersGrid.querySelectorAll("[data-approve]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-approve");
+            const map = getApprovedMap();
+            map[id] = !map[id];
+            safeSet("mp_approved", JSON.stringify(map));
+            if (map[id]) {
+              btn.textContent = "Approved for Students ✓";
+              btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+            } else {
+              btn.textContent = "Approve Explainer";
+              btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-200";
+            }
+          });
+        });
+      }
+
+      function renderRawReplies(live, total) {
+        rawCountBadge.textContent = `${live.length} live + 140 seeded (${total} total)`;
+        rawRepliesList.innerHTML = "";
+
+        const combined = [
+          ...live.map((r) => ({ text: r.text, slide: r.slideHint ? `Slide ${r.slideHint}` : "Live reply", isNew: true })),
+          ...BASE_CLUSTERS.flatMap((c) => c.samples.map((s) => ({ text: s, slide: c.slide, isNew: false })))
+        ];
+
+        combined.forEach((r) => {
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between gap-4 px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-sm";
+          row.innerHTML = `
+            <span class="text-slate-300">${escapeHtml(r.text)}</span>
+            <span class="shrink-0 text-xs px-2 py-0.5 rounded-md ${
+              r.isNew ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-400"
+            }">${r.slide}</span>
+          `;
+          rawRepliesList.appendChild(row);
+        });
+      }
+
+      // Initialize
+      renderQR();
+      connectLiveStream();
+    }
+  </script>
+</body>
+</html>
